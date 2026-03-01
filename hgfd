@@ -1,0 +1,636 @@
+-- ╔══════════════════════════════════════════════════════════════╗
+-- ║           ❄  K O M A   H U B  v4.0  ❄                      ║
+-- ║       Brainrot Duels  ·  Black Snow  ·  Dark Indigo          ║
+-- ╚══════════════════════════════════════════════════════════════╝
+-- loadstring(game:HttpGet("https://raw.githubusercontent.com/komartinka18-maker/komas-duel6/refs/heads/main/komas%20hub"))()
+
+repeat task.wait() until game:IsLoaded()
+
+local Players      = game:GetService("Players")
+local RunService   = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UIS          = game:GetService("UserInputService")
+local Lighting     = game:GetService("Lighting")
+local LP           = Players.LocalPlayer
+
+local function Char()  return LP.Character end
+local function HRP()   local c=Char() return c and c:FindFirstChild("HumanoidRootPart") end
+local function Hum()   local c=Char() return c and c:FindFirstChildOfClass("Humanoid") end
+local function TW(obj,t,props) return TweenService:Create(obj,TweenInfo.new(t),props) end
+
+local Enabled = {
+    SpeedBoost=false, AntiRagdoll=false, SpinBot=false, AutoSteal=false,
+    Unwalk=false, Galaxy=false, SpamBat=false, BatAimbot=false,
+    AutoDisableSpeed=true, GalaxySkyBright=false, AutoLeft=false,
+    AutoRight=false, Float=false, Dodge=false, InfJump=false,
+    HardHit=false, DarkSky=false, XRay=false, BrainRemov=false,
+    ESP=false, TPOnHit=false,
+}
+
+local Values = {
+    BoostSpeed=30, SpinSpeed=30, STEAL_RADIUS=20, STEAL_DURATION=1.3,
+    DEFAULT_GRAVITY=196.2, GalaxyGravPct=70, HOP_POWER=35, HOP_COOLDOWN=0.08,
+    FloatHeight=15, FloatSpeed=8, DodgeHeight=12, InfJumpPower=60,
+    HardHitRadius=10, AimRadius=40, TPSide="Right",
+}
+
+local KEYBINDS = {
+    GUI=Enum.KeyCode.RightShift, SPEED=Enum.KeyCode.V, SPIN=Enum.KeyCode.N,
+    GALAXY=Enum.KeyCode.M, AIMBOT=Enum.KeyCode.X,
+    AUTOLFT=Enum.KeyCode.Z, AUTORT=Enum.KeyCode.C, FLOAT=Enum.KeyCode.F,
+}
+
+local isStealing = false
+local stealStart = nil
+
+local C = {
+    bg=Color3.fromRGB(2,2,4), bgCard=Color3.fromRGB(4,6,12), bgCard2=Color3.fromRGB(6,10,20),
+    blue=Color3.fromRGB(60,130,255), blueDark=Color3.fromRGB(30,80,200),
+    blueLight=Color3.fromRGB(110,170,255), border=Color3.fromRGB(30,65,130),
+    text=Color3.fromRGB(255,255,255), textDim=Color3.fromRGB(100,165,255),
+    textFaint=Color3.fromRGB(50,90,175), on=Color3.fromRGB(50,120,245),
+    onDot=Color3.fromRGB(175,210,255), off=Color3.fromRGB(14,22,55),
+    offDot=Color3.fromRGB(45,75,155), green=Color3.fromRGB(34,197,94),
+    red=Color3.fromRGB(239,68,68), stealFill=Color3.fromRGB(50,200,130),
+}
+
+pcall(function() if game.CoreGui:FindFirstChild("KomaHub") then game.CoreGui.KomaHub:Destroy() end end)
+pcall(function() if LP.PlayerGui:FindFirstChild("KomaHub") then LP.PlayerGui.KomaHub:Destroy() end end)
+
+local sg = Instance.new("ScreenGui")
+sg.Name="KomaHub" sg.ResetOnSpawn=false sg.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+sg.IgnoreGuiInset=true sg.Parent=game.CoreGui
+
+local function AnimStroke(parent, thickness)
+    local stroke=Instance.new("UIStroke",parent) stroke.Thickness=thickness or 2
+    local grad=Instance.new("UIGradient",stroke)
+    grad.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,Color3.fromRGB(110,170,255)),
+        ColorSequenceKeypoint.new(0.25,Color3.fromRGB(0,0,0)),
+        ColorSequenceKeypoint.new(0.5,Color3.fromRGB(60,130,255)),
+        ColorSequenceKeypoint.new(0.75,Color3.fromRGB(0,0,0)),
+        ColorSequenceKeypoint.new(1,Color3.fromRGB(110,170,255)),
+    })
+    task.spawn(function()
+        local r=0
+        while stroke.Parent do r=(r+3)%360 grad.Rotation=r task.wait(0.02) end
+    end)
+    return stroke
+end
+
+local function AddParticles(parent, count, zi)
+    for i=1,count or 40 do
+        local b=Instance.new("Frame",parent)
+        b.Size=UDim2.new(0,math.random(2,4),0,math.random(2,4))
+        b.Position=UDim2.new(math.random(2,98)/100,0,math.random(2,98)/100,0)
+        b.BackgroundColor3=Color3.fromRGB(110,170,255)
+        b.BackgroundTransparency=math.random(15,45)/100
+        b.BorderSizePixel=0 b.ZIndex=zi or 2
+        Instance.new("UICorner",b).CornerRadius=UDim.new(1,0)
+        task.spawn(function()
+            local sx=b.Position.X.Scale local sy=b.Position.Y.Scale
+            local ph=math.random()*math.pi*2 local sp=0.25+math.random()*0.4
+            while b.Parent do
+                local t=tick()+ph
+                b.Position=UDim2.new(math.clamp(sx+math.sin(t*sp)*0.02,0.01,0.99),0,math.clamp(sy+math.cos(t*sp*0.8)*0.015,0.01,0.99),0)
+                b.BackgroundTransparency=0.2+math.sin(t*1.5+ph)*0.25
+                task.wait(0.03)
+            end
+        end)
+    end
+end
+
+-- MAIN WINDOW
+local main=Instance.new("Frame",sg)
+main.Name="Main" main.Size=UDim2.new(0,580,0,760)
+main.Position=UDim2.new(1,-600,0,20) main.BackgroundColor3=C.bg
+main.BorderSizePixel=0 main.Active=true main.Draggable=true main.ClipsDescendants=true
+Instance.new("UICorner",main).CornerRadius=UDim.new(0,18)
+AnimStroke(main,2) AddParticles(main,55,2)
+
+-- HEADER
+local header=Instance.new("Frame",main)
+header.Size=UDim2.new(1,0,0,68) header.BackgroundTransparency=1 header.ZIndex=5
+
+local titleLbl=Instance.new("TextLabel",header)
+titleLbl.Size=UDim2.new(1,-50,0,34) titleLbl.Position=UDim2.new(0,0,0,10)
+titleLbl.BackgroundTransparency=1 titleLbl.Text="KOMA HUB"
+titleLbl.TextColor3=C.text titleLbl.Font=Enum.Font.GothamBlack
+titleLbl.TextSize=28 titleLbl.TextXAlignment=Enum.TextXAlignment.Center titleLbl.ZIndex=6
+
+local subLbl=Instance.new("TextLabel",header)
+subLbl.Size=UDim2.new(1,0,0,20) subLbl.Position=UDim2.new(0,0,0,44)
+subLbl.BackgroundTransparency=1 subLbl.Text="Brainrot Duels  ·  v4.0"
+subLbl.TextColor3=C.textDim subLbl.Font=Enum.Font.GothamBold
+subLbl.TextSize=14 subLbl.TextXAlignment=Enum.TextXAlignment.Center subLbl.ZIndex=6
+
+local closeBtn=Instance.new("TextButton",header)
+closeBtn.Size=UDim2.new(0,36,0,36) closeBtn.Position=UDim2.new(1,-44,0,10)
+closeBtn.BackgroundTransparency=1 closeBtn.Text="×" closeBtn.TextColor3=C.textDim
+closeBtn.Font=Enum.Font.GothamBold closeBtn.TextSize=26 closeBtn.ZIndex=7
+closeBtn.MouseButton1Click:Connect(function() main.Visible=not main.Visible end)
+closeBtn.MouseEnter:Connect(function() closeBtn.TextColor3=C.red end)
+closeBtn.MouseLeave:Connect(function() closeBtn.TextColor3=C.textDim end)
+
+local divider=Instance.new("Frame",main)
+divider.Size=UDim2.new(0.9,0,0,1) divider.Position=UDim2.new(0.05,0,0,70)
+divider.BackgroundColor3=C.border divider.BorderSizePixel=0 divider.ZIndex=5
+
+-- TWO COLUMN SCROLL FRAMES
+local function MakeCol(xPos)
+    local sf=Instance.new("ScrollingFrame",main)
+    sf.Size=UDim2.new(0.49,-4,1,-76)
+    sf.Position=UDim2.new(xPos,xPos==0 and 8 or 0,0,74)
+    sf.BackgroundTransparency=1 sf.BorderSizePixel=0
+    sf.ScrollBarThickness=2 sf.ScrollBarImageColor3=C.blue
+    sf.CanvasSize=UDim2.new(0,0,0,2000) sf.ZIndex=5
+    sf.ScrollingDirection=Enum.ScrollingDirection.Y
+    local ul=Instance.new("UIListLayout",sf)
+    ul.Padding=UDim.new(0,6) ul.SortOrder=Enum.SortOrder.LayoutOrder
+    local up=Instance.new("UIPadding",sf)
+    up.PaddingLeft=UDim.new(0,xPos==0 and 6 or 4)
+    up.PaddingRight=UDim.new(0,xPos==0 and 4 or 6)
+    up.PaddingTop=UDim.new(0,6)
+    return sf
+end
+
+local leftCol=MakeCol(0)
+local rightCol=MakeCol(0.51)
+
+local vSep=Instance.new("Frame",main)
+vSep.Size=UDim2.new(0,1,1,-80) vSep.Position=UDim2.new(0.5,0,0,74)
+vSep.BackgroundColor3=C.border vSep.BorderSizePixel=0 vSep.ZIndex=5
+
+-- STEAL BAR
+local stealBar=Instance.new("Frame",sg)
+stealBar.Size=UDim2.new(0,420,0,52) stealBar.Position=UDim2.new(0.5,-210,1,-70)
+stealBar.BackgroundColor3=C.bg stealBar.BorderSizePixel=0 stealBar.ClipsDescendants=true
+Instance.new("UICorner",stealBar).CornerRadius=UDim.new(0,14)
+AnimStroke(stealBar,2) AddParticles(stealBar,12,2)
+
+local stealNameLbl=Instance.new("TextLabel",stealBar)
+stealNameLbl.Size=UDim2.new(0.38,0,0.5,0) stealNameLbl.Position=UDim2.new(0,10,0,2)
+stealNameLbl.BackgroundTransparency=1 stealNameLbl.Text="READY"
+stealNameLbl.TextColor3=C.text stealNameLbl.Font=Enum.Font.GothamBold
+stealNameLbl.TextSize=13 stealNameLbl.TextXAlignment=Enum.TextXAlignment.Left stealNameLbl.ZIndex=4
+
+local stealDiscordLbl=Instance.new("TextLabel",stealBar)
+stealDiscordLbl.Size=UDim2.new(1,0,0.5,0) stealDiscordLbl.BackgroundTransparency=1
+stealDiscordLbl.Text="" stealDiscordLbl.TextColor3=C.blueLight
+stealDiscordLbl.Font=Enum.Font.GothamBlack stealDiscordLbl.TextSize=16
+stealDiscordLbl.TextXAlignment=Enum.TextXAlignment.Center stealDiscordLbl.ZIndex=4
+
+local stealRadiusLbl=Instance.new("TextLabel",stealBar)
+stealRadiusLbl.Size=UDim2.new(0.2,0,0.5,0) stealRadiusLbl.Position=UDim2.new(0.8,0,0,2)
+stealRadiusLbl.BackgroundTransparency=1 stealRadiusLbl.Text="Radius: "..Values.STEAL_RADIUS
+stealRadiusLbl.TextColor3=C.textDim stealRadiusLbl.Font=Enum.Font.Gotham
+stealRadiusLbl.TextSize=11 stealRadiusLbl.TextXAlignment=Enum.TextXAlignment.Right stealRadiusLbl.ZIndex=4
+
+local stealTrack=Instance.new("Frame",stealBar)
+stealTrack.Size=UDim2.new(0.94,0,0,7) stealTrack.Position=UDim2.new(0.03,0,1,-14)
+stealTrack.BackgroundColor3=Color3.fromRGB(5,5,8) stealTrack.BorderSizePixel=0 stealTrack.ZIndex=4
+Instance.new("UICorner",stealTrack).CornerRadius=UDim.new(1,0)
+
+local stealFill=Instance.new("Frame",stealTrack)
+stealFill.Size=UDim2.new(0,0,1,0) stealFill.BackgroundColor3=C.blue
+stealFill.BorderSizePixel=0 stealFill.ZIndex=5
+Instance.new("UICorner",stealFill).CornerRadius=UDim.new(1,0)
+
+-- COMPONENT BUILDERS
+local function SectionLbl(parent,text)
+    local f=Instance.new("Frame",parent) f.Size=UDim2.new(1,0,0,22) f.BackgroundTransparency=1 f.ZIndex=5
+    local line=Instance.new("Frame",f) line.Size=UDim2.new(1,0,0,1) line.Position=UDim2.new(0,0,0.5,0)
+    line.BackgroundColor3=C.border line.BorderSizePixel=0 line.ZIndex=5
+    local lbl=Instance.new("TextLabel",f) lbl.Size=UDim2.new(0,#text*7+16,1,0)
+    lbl.Position=UDim2.new(0.5,-math.floor(#text*3.5+8),0,0)
+    lbl.BackgroundColor3=C.bg lbl.BorderSizePixel=0 lbl.Text=text
+    lbl.TextColor3=C.textDim lbl.TextSize=11 lbl.Font=Enum.Font.GothamBold lbl.ZIndex=6
+    return f
+end
+
+local function Toggle(parent,label,enabledKey,cb)
+    local f=Instance.new("Frame",parent) f.Size=UDim2.new(1,0,0,44)
+    f.BackgroundColor3=C.bgCard f.BorderSizePixel=0 f.ZIndex=5
+    Instance.new("UICorner",f).CornerRadius=UDim.new(0,10)
+    f.MouseEnter:Connect(function() TW(f,0.1,{BackgroundColor3=C.bgCard2}):Play() end)
+    f.MouseLeave:Connect(function() TW(f,0.1,{BackgroundColor3=C.bgCard}):Play() end)
+    local lbl=Instance.new("TextLabel",f) lbl.Size=UDim2.new(1,-56,1,0) lbl.Position=UDim2.new(0,12,0,0)
+    lbl.BackgroundTransparency=1 lbl.Text=label
+    lbl.TextColor3=Enabled[enabledKey] and C.text or C.textFaint
+    lbl.TextSize=13 lbl.Font=Enum.Font.Gotham lbl.TextXAlignment=Enum.TextXAlignment.Left lbl.ZIndex=6
+    local pill=Instance.new("Frame",f) pill.Size=UDim2.new(0,42,0,22) pill.Position=UDim2.new(1,-50,0.5,-11)
+    pill.BackgroundColor3=Enabled[enabledKey] and C.on or C.off pill.BorderSizePixel=0 pill.ZIndex=6
+    Instance.new("UICorner",pill).CornerRadius=UDim.new(1,0)
+    local dot=Instance.new("Frame",pill) dot.Size=UDim2.new(0,16,0,16)
+    dot.Position=Enabled[enabledKey] and UDim2.new(0,23,0.5,-8) or UDim2.new(0,3,0.5,-8)
+    dot.BackgroundColor3=Enabled[enabledKey] and C.onDot or C.offDot dot.BorderSizePixel=0 dot.ZIndex=7
+    Instance.new("UICorner",dot).CornerRadius=UDim.new(1,0)
+    local function Refresh(on)
+        TW(pill,0.15,{BackgroundColor3=on and C.on or C.off}):Play()
+        TW(dot,0.15,{Position=on and UDim2.new(0,23,0.5,-8) or UDim2.new(0,3,0.5,-8),BackgroundColor3=on and C.onDot or C.offDot}):Play()
+        TW(lbl,0.15,{TextColor3=on and C.text or C.textFaint}):Play()
+    end
+    local hit=Instance.new("TextButton",f) hit.Size=UDim2.new(1,0,1,0) hit.BackgroundTransparency=1
+    hit.Text="" hit.ZIndex=8
+    hit.MouseButton1Click:Connect(function() Enabled[enabledKey]=not Enabled[enabledKey] Refresh(Enabled[enabledKey]) if cb then cb(Enabled[enabledKey]) end end)
+    return f
+end
+
+local function Slider(parent,label,min,max,def,step,cb)
+    local f=Instance.new("Frame",parent) f.Size=UDim2.new(1,0,0,60)
+    f.BackgroundColor3=C.bgCard f.BorderSizePixel=0 f.ZIndex=5
+    Instance.new("UICorner",f).CornerRadius=UDim.new(0,10)
+    local lbl=Instance.new("TextLabel",f) lbl.Size=UDim2.new(1,-8,0,20) lbl.Position=UDim2.new(0,12,0,5)
+    lbl.BackgroundTransparency=1 lbl.Text=label..":  "..tostring(def)
+    lbl.TextColor3=C.text lbl.TextSize=12 lbl.Font=Enum.Font.Gotham lbl.TextXAlignment=Enum.TextXAlignment.Left lbl.ZIndex=6
+    local track=Instance.new("Frame",f) track.Size=UDim2.new(1,-22,0,6) track.Position=UDim2.new(0,11,0,38)
+    track.BackgroundColor3=Color3.fromRGB(8,14,36) track.BorderSizePixel=0 track.ZIndex=6
+    Instance.new("UICorner",track).CornerRadius=UDim.new(1,0)
+    local fill=Instance.new("Frame",track) fill.Size=UDim2.new(math.clamp((def-min)/(max-min),0,1),0,1,0)
+    fill.BackgroundColor3=C.blue fill.BorderSizePixel=0 fill.ZIndex=7
+    Instance.new("UICorner",fill).CornerRadius=UDim.new(1,0)
+    local knob=Instance.new("Frame",track) knob.Size=UDim2.new(0,13,0,13)
+    knob.Position=UDim2.new(math.clamp((def-min)/(max-min),0,1),-6,0.5,-6)
+    knob.BackgroundColor3=C.onDot knob.BorderSizePixel=0 knob.ZIndex=8
+    Instance.new("UICorner",knob).CornerRadius=UDim.new(1,0)
+    local dragging=false
+    local function Update(x)
+        local r=math.clamp((x-track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1)
+        local v=math.floor(math.clamp(math.round((min+(max-min)*r)/step)*step,min,max)*100+0.5)/100
+        fill.Size=UDim2.new(r,0,1,0) knob.Position=UDim2.new(r,-6,0.5,-6)
+        lbl.Text=label..":  "..tostring(v) if cb then cb(v) end
+    end
+    local hitbox=Instance.new("TextButton",track)
+    hitbox.Size=UDim2.new(1,0,0,22) hitbox.Position=UDim2.new(0,0,0.5,-11)
+    hitbox.BackgroundTransparency=1 hitbox.Text="" hitbox.ZIndex=9
+    hitbox.MouseButton1Down:Connect(function(x) dragging=true Update(x) end)
+    UIS.InputChanged:Connect(function(i) if dragging and(i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then Update(i.Position.X) end end)
+    UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
+    return f
+end
+
+local BindTarget=nil
+local function KeybindCard(parent,label,bindKey)
+    local f=Instance.new("Frame",parent) f.Size=UDim2.new(1,0,0,44)
+    f.BackgroundColor3=C.bgCard f.BorderSizePixel=0 f.ZIndex=5
+    Instance.new("UICorner",f).CornerRadius=UDim.new(0,10)
+    local lbl=Instance.new("TextLabel",f) lbl.Size=UDim2.new(0.52,0,1,0) lbl.Position=UDim2.new(0,12,0,0)
+    lbl.BackgroundTransparency=1 lbl.Text=label lbl.TextColor3=C.text
+    lbl.TextSize=12 lbl.Font=Enum.Font.Gotham lbl.TextXAlignment=Enum.TextXAlignment.Left lbl.ZIndex=6
+    local btn=Instance.new("TextButton",f)
+    btn.Size=UDim2.new(0,116,0,28) btn.Position=UDim2.new(1,-122,0.5,-14)
+    btn.BackgroundColor3=Color3.fromRGB(8,18,55) btn.TextColor3=C.textDim
+    btn.TextSize=11 btn.Font=Enum.Font.GothamBold btn.BorderSizePixel=0 btn.ZIndex=7
+    Instance.new("UICorner",btn).CornerRadius=UDim.new(0,7)
+    local function RefKey() local k=KEYBINDS[bindKey] btn.Text=k==Enum.KeyCode.Unknown and "[ NONE ]" or "[ "..k.Name.." ]" end
+    RefKey()
+    btn.MouseButton1Click:Connect(function()
+        BindTarget=bindKey btn.Text="[ PRESS KEY ]"
+        TW(btn,0.1,{BackgroundColor3=C.blueDark}):Play()
+    end)
+    UIS.InputBegan:Connect(function(inp)
+        if BindTarget==bindKey and inp.UserInputType==Enum.UserInputType.Keyboard then
+            KEYBINDS[bindKey]=inp.KeyCode RefKey()
+            TW(btn,0.1,{BackgroundColor3=Color3.fromRGB(8,18,55)}):Play() BindTarget=nil
+        end
+    end)
+end
+
+-- POPULATE LEFT COLUMN
+SectionLbl(leftCol,"STEAL")
+Toggle(leftCol,"Auto Steal","AutoSteal",function(v)
+    stealNameLbl.Text=v and "AUTO STEAL" or "READY"
+    stealNameLbl.TextColor3=v and C.stealFill or C.text
+end)
+Slider(leftCol,"Radius",5,100,Values.STEAL_RADIUS,1,function(v) Values.STEAL_RADIUS=v stealRadiusLbl.Text="Radius: "..v end)
+Slider(leftCol,"Duration",0.5,5,Values.STEAL_DURATION,0.1,function(v) Values.STEAL_DURATION=v end)
+
+SectionLbl(leftCol,"SPEED")
+Toggle(leftCol,"Speed Boost","SpeedBoost",function(v)
+    if not v then local hrp=HRP() if hrp then hrp.AssemblyLinearVelocity=Vector3.new(0,hrp.AssemblyLinearVelocity.Y,0) end end
+end)
+Slider(leftCol,"Boost Speed",10,150,Values.BoostSpeed,1,function(v) Values.BoostSpeed=v end)
+Toggle(leftCol,"Auto Disable on Carry","AutoDisableSpeed",nil)
+
+SectionLbl(leftCol,"COMBAT")
+Toggle(leftCol,"Bat Aimbot","BatAimbot",nil)
+Slider(leftCol,"Aim Radius",5,80,Values.AimRadius,1,function(v) Values.AimRadius=v end)
+Toggle(leftCol,"Spam Bat","SpamBat",nil)
+Toggle(leftCol,"Hard Hit","HardHit",nil)
+Slider(leftCol,"Hard Hit Radius",3,30,Values.HardHitRadius,1,function(v) Values.HardHitRadius=v end)
+
+SectionLbl(leftCol,"SPIN")
+Toggle(leftCol,"Spin Bot","SpinBot",function(v)
+    local hrp=HRP() if not hrp then return end
+    if v then
+        local bav=Instance.new("BodyAngularVelocity") bav.Name="KomaSpinBAV"
+        bav.MaxTorque=Vector3.new(0,math.huge,0) bav.AngularVelocity=Vector3.new(0,Values.SpinSpeed,0) bav.Parent=hrp
+    else
+        for _,v2 in ipairs(hrp:GetChildren()) do if v2.Name=="KomaSpinBAV" then v2:Destroy() end end
+    end
+end)
+Slider(leftCol,"Spin Speed",1,100,Values.SpinSpeed,1,function(v)
+    Values.SpinSpeed=v local hrp=HRP() if not hrp then return end
+    local bav=hrp:FindFirstChild("KomaSpinBAV") if bav then bav.AngularVelocity=Vector3.new(0,v,0) end
+end)
+
+SectionLbl(leftCol,"DEFENSE")
+Toggle(leftCol,"Anti Ragdoll","AntiRagdoll",nil)
+Toggle(leftCol,"TP on Hit","TPOnHit",nil)
+
+local tpCard=Instance.new("Frame",leftCol) tpCard.Size=UDim2.new(1,0,0,44)
+tpCard.BackgroundColor3=C.bgCard tpCard.BorderSizePixel=0 tpCard.ZIndex=5
+Instance.new("UICorner",tpCard).CornerRadius=UDim.new(0,10)
+local tpLbl=Instance.new("TextLabel",tpCard) tpLbl.Size=UDim2.new(0.45,0,1,0) tpLbl.Position=UDim2.new(0,12,0,0)
+tpLbl.BackgroundTransparency=1 tpLbl.Text="TP Side: RIGHT" tpLbl.TextColor3=C.text
+tpLbl.TextSize=12 tpLbl.Font=Enum.Font.Gotham tpLbl.TextXAlignment=Enum.TextXAlignment.Left tpLbl.ZIndex=6
+local function MkSideBtn(txt,x,active)
+    local b=Instance.new("TextButton",tpCard)
+    b.Size=UDim2.new(0,58,0,28) b.Position=UDim2.new(1,x,0.5,-14)
+    b.BackgroundColor3=active and C.on or Color3.fromRGB(8,18,55)
+    b.TextColor3=active and Color3.fromRGB(220,235,255) or C.textDim
+    b.TextSize=12 b.Font=Enum.Font.GothamBold b.BorderSizePixel=0 b.ZIndex=7
+    Instance.new("UICorner",b).CornerRadius=UDim.new(0,7) return b
+end
+local leftBtn=MkSideBtn("LEFT",-124,false) local rightBtn=MkSideBtn("RIGHT",-60,true)
+leftBtn.MouseButton1Click:Connect(function()
+    Values.TPSide="Left" tpLbl.Text="TP Side: LEFT"
+    TW(leftBtn,0.1,{BackgroundColor3=C.on}):Play() leftBtn.TextColor3=Color3.fromRGB(220,235,255)
+    TW(rightBtn,0.1,{BackgroundColor3=Color3.fromRGB(8,18,55)}):Play() rightBtn.TextColor3=C.textDim
+end)
+rightBtn.MouseButton1Click:Connect(function()
+    Values.TPSide="Right" tpLbl.Text="TP Side: RIGHT"
+    TW(rightBtn,0.1,{BackgroundColor3=C.on}):Play() rightBtn.TextColor3=Color3.fromRGB(220,235,255)
+    TW(leftBtn,0.1,{BackgroundColor3=Color3.fromRGB(8,18,55)}):Play() leftBtn.TextColor3=C.textDim
+end)
+
+SectionLbl(leftCol,"KEYBINDS")
+KeybindCard(leftCol,"Toggle GUI","GUI")
+KeybindCard(leftCol,"Speed Boost","SPEED")
+KeybindCard(leftCol,"Spin Bot","SPIN")
+KeybindCard(leftCol,"Galaxy Mode","GALAXY")
+KeybindCard(leftCol,"Bat Aimbot","AIMBOT")
+KeybindCard(leftCol,"Auto Left","AUTOLFT")
+KeybindCard(leftCol,"Auto Right","AUTORT")
+KeybindCard(leftCol,"Float","FLOAT")
+
+-- POPULATE RIGHT COLUMN
+SectionLbl(rightCol,"MOVEMENT")
+Toggle(rightCol,"Auto Left","AutoLeft",nil)
+Toggle(rightCol,"Auto Right","AutoRight",nil)
+Toggle(rightCol,"Unwalk","Unwalk",function(v) local hum=Hum() if hum then hum.WalkSpeed=v and 0 or 16 end end)
+
+SectionLbl(rightCol,"GALAXY MODE")
+Toggle(rightCol,"Galaxy (Low Gravity)","Galaxy",function(v)
+    workspace.Gravity=v and Values.DEFAULT_GRAVITY*(Values.GalaxyGravPct/100) or Values.DEFAULT_GRAVITY
+end)
+Toggle(rightCol,"Galaxy Sky","GalaxySkyBright",function(v)
+    if v then Lighting.ClockTime=0 Lighting.Brightness=3 Lighting.Ambient=Color3.fromRGB(120,60,180)
+    else Lighting.ClockTime=14 Lighting.Brightness=2 Lighting.Ambient=Color3.fromRGB(127,127,127) end
+end)
+Slider(rightCol,"Gravity %",5,95,Values.GalaxyGravPct,1,function(v)
+    Values.GalaxyGravPct=v if Enabled.Galaxy then workspace.Gravity=Values.DEFAULT_GRAVITY*(v/100) end
+end)
+Slider(rightCol,"Hop Power",10,100,Values.HOP_POWER,1,function(v) Values.HOP_POWER=v end)
+
+SectionLbl(rightCol,"FLOAT / DODGE")
+Toggle(rightCol,"Float  [F key]","Float",function(v)
+    if not v then local hrp=HRP() if hrp then local bp=hrp:FindFirstChild("KomaFloat") if bp then bp:Destroy() end end end
+end)
+Slider(rightCol,"Float Height",1,80,Values.FloatHeight,1,function(v) Values.FloatHeight=v end)
+Slider(rightCol,"Float Speed",1,30,Values.FloatSpeed,0.5,function(v) Values.FloatSpeed=v end)
+Toggle(rightCol,"Dodge","Dodge",nil)
+Slider(rightCol,"Dodge Height",1,60,Values.DodgeHeight,1,function(v) Values.DodgeHeight=v end)
+
+SectionLbl(rightCol,"INF JUMP")
+Toggle(rightCol,"Inf Jump","InfJump",nil)
+Slider(rightCol,"Jump Power",10,200,Values.InfJumpPower,5,function(v) Values.InfJumpPower=v end)
+
+SectionLbl(rightCol,"MISC")
+Toggle(rightCol,"Dark Sky","DarkSky",function(v)
+    Lighting.ClockTime=v and 0 or 14 Lighting.Brightness=v and 0 or 2 Lighting.FogEnd=v and 60 or 1e6
+end)
+Toggle(rightCol,"X-Ray / Optimizer","XRay",function(v)
+    pcall(function() settings().Rendering.QualityLevel=v and 1 or 10 end)
+    for _,p in ipairs(workspace:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier=v and 0.7 or 0 end end
+end)
+Toggle(rightCol,"Brainrot Remover","BrainRemov",function(v)
+    if v then for _,o in ipairs(workspace:GetDescendants()) do local n=o.Name:lower()
+        if n:find("brainrot") or n:find("collectible") or n:find("pickup") then pcall(function() o:Destroy() end) end end
+    end
+end)
+
+SectionLbl(rightCol,"ESP")
+Toggle(rightCol,"Player ESP","ESP",function(v)
+    if not v then for _,p in ipairs(Players:GetPlayers()) do if p~=LP and p.Character then
+        local h=p.Character:FindFirstChild("KomaESP") if h then h:Destroy() end
+        local b=p.Character:FindFirstChild("KomaESPBB") if b then b:Destroy() end
+    end end end
+end)
+
+-- FEATURE ENGINE
+
+local function MoveDir() local c=Char() if not c then return Vector3.zero end local hum=c:FindFirstChildOfClass("Humanoid") return hum and hum.MoveDirection or Vector3.zero end
+
+RunService.Heartbeat:Connect(function()
+    if not Enabled.SpeedBoost then return end
+    local hrp=HRP() if not hrp then return end
+    local md=MoveDir() if md.Magnitude>0.1 then hrp.AssemblyLinearVelocity=Vector3.new(md.X*Values.BoostSpeed,hrp.AssemblyLinearVelocity.Y,md.Z*Values.BoostSpeed) end
+end)
+
+local StealData={}
+local function isMyPlot(pn) local plots=workspace:FindFirstChild("Plots") if not plots then return false end local plot=plots:FindFirstChild(pn) if not plot then return false end local sign=plot:FindFirstChild("PlotSign") if not sign then return false end local yb=sign:FindFirstChild("YourBase") return yb and yb:IsA("BillboardGui") and yb.Enabled==true end
+local function findNearestPrompt()
+    local hrp=HRP() if not hrp then return nil end local plots=workspace:FindFirstChild("Plots") if not plots then return nil end
+    local np,nd,nn=nil,math.huge,nil
+    for _,plot in ipairs(plots:GetChildren()) do if isMyPlot(plot.Name) then continue end
+        local podiums=plot:FindFirstChild("AnimalPodiums") if not podiums then continue end
+        for _,pod in ipairs(podiums:GetChildren()) do pcall(function()
+            local base=pod:FindFirstChild("Base") local spawn=base and base:FindFirstChild("Spawn")
+            if spawn then local dist=(spawn.Position-hrp.Position).Magnitude
+                if dist<nd and dist<=Values.STEAL_RADIUS then
+                    local att=spawn:FindFirstChild("PromptAttachment") if att then
+                        for _,ch in ipairs(att:GetChildren()) do if ch:IsA("ProximityPrompt") then np=ch nd=dist nn=pod.Name end end
+                    end
+                end
+            end
+        end) end
+    end return np,nd,nn
+end
+
+local progConn=nil
+local DISCORD_TEXT="koma hub"
+local function resetStealBar() stealNameLbl.Text=Enabled.AutoSteal and "AUTO STEAL" or "READY" stealDiscordLbl.Text="" TW(stealFill,0.2,{Size=UDim2.new(0,0,1,0)}):Play() end
+local function doSteal(prompt,name)
+    if isStealing then return end
+    if not StealData[prompt] then StealData[prompt]={hold={},trigger={},ready=true}
+        pcall(function() if getconnections then
+            for _,c2 in ipairs(getconnections(prompt.PromptButtonHoldBegan)) do if c2.Function then table.insert(StealData[prompt].hold,c2.Function) end end
+            for _,c2 in ipairs(getconnections(prompt.Triggered)) do if c2.Function then table.insert(StealData[prompt].trigger,c2.Function) end end
+        end end)
+    end
+    local data=StealData[prompt] if not data.ready then return end
+    data.ready=false isStealing=true stealStart=tick()
+    stealNameLbl.Text=name or "STEALING..." stealNameLbl.TextColor3=C.stealFill
+    if progConn then progConn:Disconnect() end
+    progConn=RunService.Heartbeat:Connect(function()
+        if not isStealing then progConn:Disconnect() return end
+        local prog=math.clamp((tick()-stealStart)/Values.STEAL_DURATION,0,1)
+        TW(stealFill,0.05,{Size=UDim2.new(prog,0,1,0)}):Play()
+        local chars=math.floor((math.min(prog*150,100)/100)*#DISCORD_TEXT)
+        stealDiscordLbl.Text=string.sub(DISCORD_TEXT,1,chars)
+    end)
+    task.spawn(function()
+        for _,fn in ipairs(data.hold) do task.spawn(fn) end
+        task.wait(Values.STEAL_DURATION)
+        for _,fn in ipairs(data.trigger) do task.spawn(fn) end
+        if progConn then progConn:Disconnect() end resetStealBar() data.ready=true isStealing=false
+    end)
+end
+RunService.Heartbeat:Connect(function() if not Enabled.AutoSteal or isStealing then return end local p,_,n=findNearestPrompt() if p then doSteal(p,n) end end)
+
+RunService.Heartbeat:Connect(function()
+    if not Enabled.BatAimbot then return end
+    local hrp=HRP() if not hrp then return end
+    local best,bestD=nil,math.huge
+    for _,p in ipairs(Players:GetPlayers()) do if p~=LP and p.Character then
+        local eh=p.Character:FindFirstChild("HumanoidRootPart") local hum=p.Character:FindFirstChildOfClass("Humanoid")
+        if eh and hum and hum.Health>0 then local d=(eh.Position-hrp.Position).Magnitude if d<bestD then bestD=d best=eh end end
+    end end
+    if not best then return end
+    local dir=(best.Position-hrp.Position) local flat=Vector3.new(dir.X,0,dir.Z)
+    if flat.Magnitude>1.5 then local mv=flat.Unit hrp.AssemblyLinearVelocity=Vector3.new(mv.X*55,hrp.AssemblyLinearVelocity.Y,mv.Z*55)
+    else local tv=best.AssemblyLinearVelocity hrp.AssemblyLinearVelocity=Vector3.new(tv.X,hrp.AssemblyLinearVelocity.Y,tv.Z) end
+end)
+
+local lastSwing=0
+local function findBat() local c=Char() if not c then return nil end local bp=LP:FindFirstChildOfClass("Backpack")
+    for _,ch in ipairs(c:GetChildren()) do if ch:IsA("Tool") and ch.Name:lower():find("bat") then return ch end end
+    if bp then for _,ch in ipairs(bp:GetChildren()) do if ch:IsA("Tool") and ch.Name:lower():find("bat") then return ch end end end
+    return nil
+end
+RunService.Heartbeat:Connect(function()
+    if not Enabled.SpamBat then return end local bat=findBat() if not bat then return end local c=Char() if not c then return end
+    if bat.Parent~=c then bat.Parent=c end local now=tick() if now-lastSwing<0.12 then return end lastSwing=now pcall(function() bat:Activate() end)
+end)
+
+task.spawn(function() while true do task.wait(0.1) if not Enabled.HardHit then continue end
+    local hrp=HRP() if not hrp then continue end
+    for _,p in ipairs(Players:GetPlayers()) do if p~=LP and p.Character then
+        local eh=p.Character:FindFirstChild("HumanoidRootPart")
+        if eh and (hrp.Position-eh.Position).Magnitude<=Values.HardHitRadius then
+            eh.AssemblyLinearVelocity=(eh.Position-hrp.Position).Unit*40
+        end
+    end end
+end end)
+
+RunService.Heartbeat:Connect(function()
+    if not Enabled.AntiRagdoll then return end local c=Char() if not c then return end
+    local hrp=HRP() local hum=Hum()
+    if hum then local st=hum:GetState()
+        if st==Enum.HumanoidStateType.Physics or st==Enum.HumanoidStateType.Ragdoll or st==Enum.HumanoidStateType.FallingDown then
+            hum:ChangeState(Enum.HumanoidStateType.Running)
+            if hrp then hrp.AssemblyLinearVelocity=Vector3.new(0,hrp.AssemblyLinearVelocity.Y,0) hrp.AssemblyAngularVelocity=Vector3.zero end
+        end
+    end
+    for _,obj in ipairs(c:GetDescendants()) do if obj:IsA("Motor6D") and not obj.Enabled then obj.Enabled=true end end
+end)
+
+local function GetBase(side)
+    local plots=workspace:FindFirstChild("Plots") or workspace local bases={}
+    for _,o in ipairs(plots:GetChildren()) do if o.Name:lower():find("plot") or o.Name:lower():find("base") then
+        local pp=o:FindFirstChild("Plot") or (o:IsA("Model") and o.PrimaryPart) if pp then table.insert(bases,pp) end
+    end end
+    table.sort(bases,function(a,b) return a.Position.X<b.Position.X end)
+    if #bases>=2 then return side=="Left" and bases[1].Position or bases[#bases].Position end
+    return side=="Left" and Vector3.new(-90,3,0) or Vector3.new(90,3,0)
+end
+RunService.Heartbeat:Connect(function()
+    if not Enabled.TPOnHit then return end local c=Char() if not c then return end local hum=Hum() if not hum then return end
+    local st=hum:GetState() if st==Enum.HumanoidStateType.Physics or st==Enum.HumanoidStateType.Ragdoll then
+        local hrp=HRP() if hrp then hrp.CFrame=CFrame.new(GetBase(Values.TPSide)+Vector3.new(0,5,0)) end
+    end
+end)
+
+local POS_LEFT=Vector3.new(-483.12,-4.95,94.80) local POS_RIGHT=Vector3.new(-483.04,-5.09,23.14)
+RunService.Heartbeat:Connect(function()
+    local hrp=HRP() if not hrp then return end local hum=Hum() if not hum then return end
+    if Enabled.AutoLeft then local dir=POS_LEFT-hrp.Position local flat=Vector3.new(dir.X,0,dir.Z) if flat.Magnitude>2 then hum:Move(flat.Unit,false) hrp.AssemblyLinearVelocity=Vector3.new(flat.Unit.X*Values.BoostSpeed,hrp.AssemblyLinearVelocity.Y,flat.Unit.Z*Values.BoostSpeed) end end
+    if Enabled.AutoRight then local dir=POS_RIGHT-hrp.Position local flat=Vector3.new(dir.X,0,dir.Z) if flat.Magnitude>2 then hum:Move(flat.Unit,false) hrp.AssemblyLinearVelocity=Vector3.new(flat.Unit.X*Values.BoostSpeed,hrp.AssemblyLinearVelocity.Y,flat.Unit.Z*Values.BoostSpeed) end end
+end)
+
+local floatT=0
+task.spawn(function() while true do task.wait(0.02) local hrp=HRP() if not hrp then continue end
+    if Enabled.Float then
+        floatT+=0.02*Values.FloatSpeed
+        local rp=RaycastParams.new() pcall(function() rp.FilterDescendantsInstances={Char()} rp.FilterType=Enum.RaycastFilterType.Exclude end)
+        local ray=workspace:Raycast(hrp.Position,Vector3.new(0,-500,0),rp) local gy=ray and ray.Position.Y or(hrp.Position.Y-3)
+        local targetY=gy+Values.FloatHeight+(math.sin(floatT)*Values.FloatHeight*0.5)
+        local bp=hrp:FindFirstChild("KomaFloat") if not bp then bp=Instance.new("BodyPosition") bp.Name="KomaFloat" bp.MaxForce=Vector3.new(0,math.huge,0) bp.P=18000 bp.D=800 bp.Parent=hrp end
+        bp.Position=Vector3.new(hrp.Position.X,targetY,hrp.Position.Z)
+    else floatT=0 local bp=hrp:FindFirstChild("KomaFloat") if bp then bp:Destroy() end end
+end end)
+
+local lastDodgePos=nil
+task.spawn(function() while true do task.wait(0.05) local hrp=HRP() if not hrp then lastDodgePos=nil continue end
+    if Enabled.Dodge then
+        if lastDodgePos and(hrp.Position-lastDodgePos).Magnitude>0.5 then
+            local bv=Instance.new("BodyVelocity") bv.MaxForce=Vector3.new(0,math.huge,0) bv.Velocity=Vector3.new(0,Values.DodgeHeight*3.5,0) bv.Parent=hrp
+            task.delay(0.14,function() pcall(function() if bv.Parent then bv:Destroy() end end) end)
+        end
+        lastDodgePos=hrp.Position
+    else lastDodgePos=nil end
+end end)
+
+workspace.DescendantAdded:Connect(function(o) if Enabled.BrainRemov then local n=o.Name:lower() if n:find("brainrot") or n:find("collectible") or n:find("pickup") then pcall(function() o:Destroy() end) end end end)
+
+local function AddESP(p)
+    if not p.Character then return end local c=p.Character
+    if not c:FindFirstChild("KomaESP") then local h=Instance.new("Highlight",c) h.Name="KomaESP" h.FillColor=Color3.fromRGB(30,100,240) h.OutlineColor=Color3.fromRGB(175,210,255) h.FillTransparency=0.4 h.OutlineTransparency=0 h.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop end
+    local hrp=c:FindFirstChild("HumanoidRootPart") if hrp and not c:FindFirstChild("KomaESPBB") then
+        local bb=Instance.new("BillboardGui",hrp) bb.Name="KomaESPBB" bb.Size=UDim2.new(0,120,0,38) bb.StudsOffset=Vector3.new(0,3.5,0) bb.AlwaysOnTop=true
+        local nl=Instance.new("TextLabel",bb) nl.Size=UDim2.new(1,0,0.55,0) nl.BackgroundTransparency=1 nl.Text=p.Name nl.TextColor3=Color3.fromRGB(100,175,255) nl.TextSize=14 nl.Font=Enum.Font.GothamBold nl.TextStrokeTransparency=0 nl.TextStrokeColor3=Color3.fromRGB(0,0,0)
+        local hbg=Instance.new("Frame",bb) hbg.Size=UDim2.new(1,0,0.28,0) hbg.Position=UDim2.new(0,0,0.72,0) hbg.BackgroundColor3=Color3.fromRGB(5,5,5) hbg.BorderSizePixel=0 Instance.new("UICorner",hbg).CornerRadius=UDim.new(1,0)
+        local hf=Instance.new("Frame",hbg) hf.Name="HF" hf.Size=UDim2.new(1,0,1,0) hf.BackgroundColor3=Color3.fromRGB(40,200,90) hf.BorderSizePixel=0 Instance.new("UICorner",hf).CornerRadius=UDim.new(1,0)
+    end
+end
+local function RemESP(p) if not p.Character then return end local h=p.Character:FindFirstChild("KomaESP") if h then h:Destroy() end local b=p.Character:FindFirstChild("KomaESPBB") if b then b:Destroy() end end
+task.spawn(function() while true do task.wait(0.25)
+    for _,p in ipairs(Players:GetPlayers()) do if p~=LP then
+        if Enabled.ESP then if p.Character then AddESP(p) local hrp=p.Character:FindFirstChild("HumanoidRootPart") local hum=p.Character:FindFirstChildOfClass("Humanoid") local bb=hrp and p.Character:FindFirstChild("KomaESPBB")
+            if bb and hum then local hf=bb:FindFirstChild("HF",true) if hf then local r=hum.Health/math.max(hum.MaxHealth,1) TW(hf,0.2,{Size=UDim2.new(r,0,1,0)}):Play() hf.BackgroundColor3=r>0.6 and Color3.fromRGB(40,200,90) or r>0.3 and Color3.fromRGB(230,160,30) or Color3.fromRGB(220,40,40) end end
+            end
+        else RemESP(p) end
+    end end
+end end)
+Players.PlayerAdded:Connect(function(p) p.CharacterAdded:Connect(function() task.wait(1) if Enabled.ESP then AddESP(p) end end) end)
+
+LP.CharacterAdded:Connect(function(c)
+    if Enabled.Galaxy then workspace.Gravity=Values.DEFAULT_GRAVITY*(Values.GalaxyGravPct/100) end
+    if Enabled.SpinBot then task.wait(0.5) local hrp=c:FindFirstChild("HumanoidRootPart") if hrp then
+        local bav=Instance.new("BodyAngularVelocity") bav.Name="KomaSpinBAV" bav.MaxTorque=Vector3.new(0,math.huge,0) bav.AngularVelocity=Vector3.new(0,Values.SpinSpeed,0) bav.Parent=hrp
+    end end
+end)
+
+UIS.InputBegan:Connect(function(inp,gpe)
+    if gpe or BindTarget then return end
+    if inp.UserInputType~=Enum.UserInputType.Keyboard then return end
+    local k=inp.KeyCode
+    if Enabled.InfJump and k==Enum.KeyCode.Space then local hum=Hum() if hum then hum.JumpPower=Values.InfJumpPower hum:ChangeState(Enum.HumanoidStateType.Jumping) end end
+    if k==KEYBINDS.GUI then main.Visible=not main.Visible
+    elseif k==KEYBINDS.SPEED then Enabled.SpeedBoost=not Enabled.SpeedBoost
+    elseif k==KEYBINDS.SPIN then Enabled.SpinBot=not Enabled.SpinBot
+        if Enabled.SpinBot then local hrp=HRP() if hrp then local bav=Instance.new("BodyAngularVelocity") bav.Name="KomaSpinBAV" bav.MaxTorque=Vector3.new(0,math.huge,0) bav.AngularVelocity=Vector3.new(0,Values.SpinSpeed,0) bav.Parent=hrp end
+        else local hrp=HRP() if hrp then for _,v2 in ipairs(hrp:GetChildren()) do if v2.Name=="KomaSpinBAV" then v2:Destroy() end end end end
+    elseif k==KEYBINDS.GALAXY then Enabled.Galaxy=not Enabled.Galaxy workspace.Gravity=Enabled.Galaxy and(Values.DEFAULT_GRAVITY*(Values.GalaxyGravPct/100)) or Values.DEFAULT_GRAVITY
+    elseif k==KEYBINDS.AIMBOT then Enabled.BatAimbot=not Enabled.BatAimbot
+    elseif k==KEYBINDS.AUTOLFT then Enabled.AutoLeft=not Enabled.AutoLeft
+    elseif k==KEYBINDS.AUTORT then Enabled.AutoRight=not Enabled.AutoRight
+    elseif k==KEYBINDS.FLOAT then Enabled.Float=not Enabled.Float if not Enabled.Float then local hrp=HRP() if hrp then local bp=hrp:FindFirstChild("KomaFloat") if bp then bp:Destroy() end end end
+    end
+end)
+
+local function Notif(text) local n=Instance.new("Frame",sg) n.Size=UDim2.new(0,300,0,42) n.Position=UDim2.new(0.5,-150,1,-60) n.BackgroundColor3=C.bg n.BorderSizePixel=0 n.ZIndex=100 Instance.new("UICorner",n).CornerRadius=UDim.new(0,12) AnimStroke(n,1.5) local l=Instance.new("TextLabel",n) l.Size=UDim2.new(1,-10,1,0) l.Position=UDim2.new(0,10,0,0) l.BackgroundTransparency=1 l.Text=text l.TextColor3=C.blueLight l.TextSize=13 l.Font=Enum.Font.GothamBold l.ZIndex=101 TW(n,0.3,{BackgroundTransparency=0}):Play() task.delay(2.5,function() TW(n,0.3,{BackgroundTransparency=1}):Play() task.delay(0.35,function() n:Destroy() end) end) end
+
+Notif("❄  KOMA HUB v4  loaded!  ["..KEYBINDS.GUI.Name.."]")
+print("❄ [KOMA HUB v4]  "..KEYBINDS.GUI.Name.." = GUI  |  F = Float")
